@@ -6,7 +6,8 @@ running top-level OpenCode TUI.
 ## States
 
 - **Idle**: dim outlined circle
-- **Busy**: rotating accent spinner, including automatic retries
+- **Busy**: rotating accent spinner, including automatic retries and running
+  background shell, subagent, or image jobs
 - **Attention**: urgent exclamation circle for questions, permission requests,
   and blocking errors
 

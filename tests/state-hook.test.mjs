@@ -30,7 +30,23 @@ const session = {
 let listener
 let route = { type: "home" }
 let status = "idle"
+let backgroundJobs = []
+let failJobs = false
+const jobQueries = []
 const context = {
+  client: {
+    experimental: {
+      job: {
+        list: async (query) => {
+          jobQueries.push(query)
+          if (failJobs) throw new Error("Temporary connection failure")
+          return { data: backgroundJobs.filter((job) =>
+            (job.sessionID === query.sessionID || job.parentSessionID === query.sessionID)
+            && job.status === query.status) }
+        },
+      },
+    },
+  },
   location: { directory: session.directory },
   data: {
     location: { default: () => ({ directory: session.directory }) },
@@ -68,6 +84,56 @@ listener({ details: { type: "session.execution.succeeded", data: { sessionID: se
 await new Promise((resolve) => setTimeout(resolve, 20))
 persisted = JSON.parse(await readFile(statePath, "utf8"))
 assert.equal(persisted.state, "idle")
+
+async function expectState(expected) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const record = JSON.parse(await readFile(statePath, "utf8"))
+    if (record.state === expected) return
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  assert.equal(JSON.parse(await readFile(statePath, "utf8")).state, expected)
+}
+
+// A stopped foreground turn is still Busy while its background watcher runs.
+backgroundJobs = [{ kind: "shell", sessionID: session.id, status: "running" }]
+await expectState("busy")
+assert.deepEqual(jobQueries.at(-1), {
+  sessionID: session.id, descendants: "true", status: "running",
+})
+listener({ details: { type: "session.idle", data: { sessionID: session.id } } })
+await new Promise((resolve) => setTimeout(resolve, 300))
+assert.equal(JSON.parse(await readFile(statePath, "utf8")).state, "busy")
+
+// A transient failure preserves known work, rather than showing false Idle.
+failJobs = true
+await new Promise((resolve) => setTimeout(resolve, 1100))
+assert.equal(JSON.parse(await readFile(statePath, "utf8")).state, "busy")
+failJobs = false
+
+// User attention still takes precedence over running background jobs.
+listener({ details: { type: "form.created", data: { sessionID: session.id } } })
+await expectState("attention")
+listener({ details: { type: "form.replied", data: { sessionID: session.id } } })
+await expectState("busy")
+
+// Finished/cancelled/failed work and another session's work do not keep Busy.
+backgroundJobs = [
+  { kind: "shell", sessionID: session.id, status: "completed" },
+  { kind: "image", sessionID: session.id, status: "error" },
+  { kind: "subagent", sessionID: session.id, status: "cancelled" },
+  { kind: "shell", sessionID: "ses_other", status: "running" },
+]
+await expectState("idle")
+
+// Nested background work belongs to the selected session's indicator too.
+backgroundJobs = [{ kind: "image", sessionID: "ses_child", parentSessionID: session.id, status: "running" }]
+await expectState("busy")
+route = { type: "session", sessionID: "ses_other" }
+await expectState("idle")
+route = { type: "session", sessionID: session.id }
+await expectState("busy")
+backgroundJobs = []
+await expectState("idle")
 
 await cleanup()
 await assert.rejects(stat(statePath), { code: "ENOENT" })

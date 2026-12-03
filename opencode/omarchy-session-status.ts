@@ -45,6 +45,9 @@ export async function setupSessionStatus(ctx: Context) {
   const startTime = procStartTime(await readFile("/proc/self/stat", "utf8"))
   const initialDirectory = ctx.location?.directory || ctx.data.location.default().directory
   const states = new Map<string, IndicatorState>()
+  const backgroundBusy = new Map<string, boolean>()
+  let refreshingJobs = false
+  let disposed = false
 
   let record = {
     version: 1,
@@ -86,7 +89,9 @@ export async function setupSessionStatus(ctx: Context) {
 
     let state = sessionID ? states.get(sessionID) || "idle" : "idle"
     if (tab?.attention) state = "attention"
-    else if (tab?.busy || (sessionID && ctx.data.session.status(sessionID) === "running")) state = "busy"
+    else if (tab?.busy || (sessionID && (
+      ctx.data.session.status(sessionID) === "running" || (state !== "attention" && backgroundBusy.get(sessionID))
+    ))) state = "busy"
     else if (state !== "attention") state = "idle"
     if (sessionID) states.set(sessionID, state)
 
@@ -104,6 +109,27 @@ export async function setupSessionStatus(ctx: Context) {
     await writeRecord()
   }
 
+  async function refreshBackgroundJobs() {
+    const route = ctx.ui.router.current()
+    if (disposed || refreshingJobs || route.type !== "session") return
+    const sessionID = route.sessionID
+    refreshingJobs = true
+    try {
+      const result = await ctx.client.experimental.job.list({
+        sessionID,
+        descendants: "true",
+        status: "running",
+      }, { signal: AbortSignal.timeout(5000) })
+      if (disposed) return
+      backgroundBusy.set(sessionID, result.data.some((job) => job.status === "running"))
+      await refreshCurrent()
+    } catch {
+      // A temporary API failure must not turn known background work into Idle.
+    } finally {
+      refreshingJobs = false
+    }
+  }
+
   await writeRecord(true)
   const stopListening = ctx.data.listen(({ details: event }) => {
     const sessionID = eventSessionID(event)
@@ -116,11 +142,15 @@ export async function setupSessionStatus(ctx: Context) {
     void refreshCurrent()
   })
   const timer = setInterval(() => void refreshCurrent(), 250)
+  const jobsTimer = setInterval(() => void refreshBackgroundJobs(), 1000)
   void refreshCurrent()
+  void refreshBackgroundJobs()
 
   return async () => {
+    disposed = true
     stopListening()
     clearInterval(timer)
+    clearInterval(jobsTimer)
     await writes
     await rm(statePath, { force: true })
   }

@@ -74,7 +74,7 @@ The bar exposes three states:
 | State | Appearance | Meaning |
 |---|---|---|
 | Idle | Dim outlined circle | The TUI is waiting for another prompt |
-| Busy | Rotating accent spinner | OpenCode is generating, executing tools, or waiting to retry automatically |
+| Busy | Rotating accent spinner | OpenCode is generating, executing tools, waiting to retry, or has running background jobs |
 | Attention | Urgent exclamation circle | OpenCode cannot continue without user attention |
 
 Transitions:
@@ -99,6 +99,14 @@ an error that still needs inspection.
 The CLI plugin also checks OpenCode's client-side session and tab status. This
 keeps the record synchronized when switching routes and covers status changes
 that occur between individual events.
+
+Once per second, it also queries the connected server's
+`experimental.job.list` API for running jobs belonging to the selected session,
+including descendants. Background shell commands (such as CI watchers), subagents,
+and image jobs keep the existing Busy indicator active even after the foreground
+turn becomes idle. Attention still takes precedence. Completed, cancelled, or
+failed jobs and jobs belonging to unrelated sessions do not keep the indicator
+Busy. Temporary API failures preserve the last known background-work state.
 
 ## Window Discovery
 
