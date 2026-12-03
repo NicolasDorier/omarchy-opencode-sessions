@@ -4,6 +4,13 @@ set -euo pipefail
 state_dir="${OPENCODE_SESSIONS_STATE_DIR:-${XDG_RUNTIME_DIR:-/tmp}/omarchy-opencode-sessions}"
 proc_root="${OPENCODE_SESSIONS_PROC_ROOT:-/proc}"
 hyprctl_command="${OPENCODE_SESSIONS_HYPRCTL:-hyprctl}"
+switcher_state=""
+if [[ "${1:-}" == "--switcher-state" && $# == 2 ]]; then
+  switcher_state="$2"
+elif [[ $# != 0 ]]; then
+  echo "Usage: session-scan [--switcher-state PATH]" >&2
+  exit 2
+fi
 
 mkdir -p "$state_dir"
 
@@ -79,4 +86,15 @@ for state_file in "$state_dir"/*.json; do
     >> "$output"
 done
 
-jq -s 'sort_by(.startTime | tonumber)' "$output"
+sessions="$(jq -s 'sort_by(.startTime | tonumber)' "$output")"
+if [[ -n "$switcher_state" ]]; then
+  # A data-only protocol for Hyprland Lua (no JSON dependency or executable
+  # session text). URI encoding keeps tabs, newlines and UTF-8 unambiguous.
+  snapshot="$(mktemp "${switcher_state}.XXXXXX")"
+  {
+    date +%s
+    jq -r '.[] | [.pid, .startTime, .address, .title, .state] | map(tostring | @uri) | join("\t")' <<< "$sessions"
+  } > "$snapshot"
+  mv -f "$snapshot" "$switcher_state"
+fi
+printf '%s\n' "$sessions"

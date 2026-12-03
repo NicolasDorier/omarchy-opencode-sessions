@@ -138,6 +138,33 @@ session without changing the keyboard selection. Before focusing the selected
 window, activation focuses the popup's `omarchy-opencode-sessions-menu` layer
 namespace. This keeps focus handoff deterministic while the popup closes.
 
+## Passive Super+A Switcher
+
+`hypr/session-switcher.lua` configures a separate instance of the window-switcher
+controller. It uses process PID/start-time identities rather than collapsing
+entries by client address. The normal Alt-Tab controller, bar indicators, and
+searchable IPC menu keep their existing behavior.
+
+The bar's scanner also publishes an atomic, private snapshot at
+`$XDG_RUNTIME_DIR/omarchy-opencode-switcher-sessions`: a timestamp followed by
+tab-separated PID, start time, address, title, and state fields, each URI-encoded.
+This data-only format avoids evaluating session text or requiring a JSON library
+inside Hyprland. The adapter rejects snapshots older than five seconds and
+rechecks `/proc` start times and mapped clients before accepting entries.
+The bar must be loaded to supply this snapshot.
+
+During switching, metadata refreshes every 200 ms from the scanner's one-second
+snapshot. Existing entries update title/state or disappear; new processes never
+join the frozen history. Only a completed final focus promotes session MRU.
+The controller serializes asynchronous floating-terminal preparation exactly as
+for Alt-Tab. State for the passive renderer is written separately to
+`$XDG_RUNTIME_DIR/omarchy-opencode-switcher.json`.
+
+Focus is window-level. If several TUI processes share one Hyprland client,
+their rows and status remain distinct, but neither discovery nor activation can
+identify or switch an internal terminal tab. Outside an active switch, focusing
+such a client identifies its most recently committed eligible process.
+
 ## Window Focus
 
 Current Omarchy versions route `hyprctl dispatch` through the Hyprland Lua API.

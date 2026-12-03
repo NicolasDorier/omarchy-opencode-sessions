@@ -155,7 +155,7 @@ Panel {
     Process {
         id: scanProcess
 
-        command: [root.scanScript]
+        command: [root.scanScript, "--switcher-state", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/omarchy-opencode-switcher-sessions"]
 
         stdout: StdioCollector {
             waitForEnd: true

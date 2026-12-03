@@ -15,11 +15,33 @@ searchable session menu is available over IPC and sorts by the most recent
 state change. Enter focuses the first filtered session; clicking a row focuses
 that session directly. Child and subagent sessions are excluded.
 
-An optional Hyprland binding opens the menu directly:
+The searchable menu remains available through
+`omarchy-shell nicolasdorier.opencode-sessions toggle`. For passive keyboard
+switching, install and enable `nicolasdorier.window-switcher`, then load both
+controllers from Hyprland:
 
 ```lua
-o.bind("SUPER + A", "OpenCode sessions", "omarchy-shell nicolasdorier.opencode-sessions toggle")
+local plugins = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/omarchy/plugins/"
+local switcher = dofile(plugins .. "nicolasdorier.window-switcher/hypr/window-switcher.lua")
+switcher.setup() -- Normal Alt-Tab
+local sessions = dofile(plugins .. "nicolasdorier.opencode-sessions/hypr/session-switcher.lua")
+sessions.setup(switcher)
 ```
+
+Hold either Super and press A to preview sessions in focus-MRU order; Shift+A
+cycles backward. Releasing both Super keys commits. This replaces any existing
+Super+A / Super+Shift+A bindings, including ChatGPT. The overlay shares Alt-Tab's
+visuals and is keyboard- and mouse-passive: no search or Escape cancellation.
+Physical `QWERTSDFZXCV` letter jumps work while open (A is reserved for cycling).
+Order and letters stay frozen; closed processes disappear and new ones wait
+until the next switch. From another app, switching starts at the most recent
+session, even if it is the only one.
+
+For parked floating terminals, pass the same
+`{ prepare_focus = floating_terminal.prepare_focus }` to both setup calls.
+Each entry remains one running, focusable TUI process, not a saved or delegated
+session. Multiple processes sharing a terminal retain separate rows, but focus
+can only activate their shared window, not select an internal terminal tab.
 
 Session activation uses `_G.omarchy_focus_window(window)` when that optional
 Hyprland Lua hook exists, falling back to direct window focus otherwise. The

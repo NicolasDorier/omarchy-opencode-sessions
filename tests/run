@@ -5,5 +5,6 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
 node --experimental-strip-types "$root/tests/state-hook.test.mjs"
 "$root/tests/session-scan.test.sh"
+(cd "$root" && lua tests/session-switcher.lua)
 shellcheck "$root/scripts/session-scan" "$root/scripts/install-opencode-hook" "$root/scripts/uninstall-opencode-hook" "$root/tests/session-scan.test.sh"
 omarchy plugin validate "$root"
