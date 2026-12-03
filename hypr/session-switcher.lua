@@ -50,6 +50,7 @@ function M.setup(controller, options)
 	local runtime = os.getenv("XDG_RUNTIME_DIR") or "/tmp"
 	controller.setup({
 		prepare_focus = options.prepare_focus,
+		backward_fallback = options.backward_fallback,
 		modifier = "SUPER",
 		cycle_key = "A",
 		modifier_codes = { 133, 134 },

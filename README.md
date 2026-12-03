@@ -29,8 +29,9 @@ sessions.setup(switcher)
 ```
 
 Hold either Super and press A to preview sessions in focus-MRU order; Shift+A
-cycles backward. Releasing both Super keys commits. This replaces any existing
-Super+A / Super+Shift+A bindings, including ChatGPT. The overlay shares Alt-Tab's
+cycles backward. Releasing both Super keys commits. Setup replaces existing
+Super+A / Super+Shift+A bindings; pass `backward_fallback` as a callback to
+preserve the latter's normal action while the switcher is closed. The overlay shares Alt-Tab's
 visuals and is keyboard- and mouse-passive: no search or Escape cancellation.
 Physical `QWERTSDFZXCV` letter jumps work while open (A is reserved for cycling).
 Order and letters stay frozen; closed processes disappear and new ones wait
